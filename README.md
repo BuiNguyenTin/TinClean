@@ -1,40 +1,40 @@
 # TinClean
 
-Ứng dụng macOS để dọn cache và nhật ký, xem tệp liên quan khi gỡ ứng dụng, và duyệt dữ liệu trên ổ đĩa. Giao diện bằng tiếng Anh.
+TinClean is a macOS utility for clearing caches and logs, finding files related to apps you want to uninstall, and browsing files and folders.
 
-## Tải và cài đặt
+## Download and install
 
-Yêu cầu Mac dùng Apple Silicon (M1 trở lên) và macOS 13 hoặc mới hơn.
+Requires an Apple Silicon Mac (M1 or newer) running macOS 13 or later.
 
-1. Tải [TinClean 1.4.2 (.dmg)](TinClean-1.4.2-Apple-Silicon.dmg?raw=true).
-2. Mở tệp DMG, rồi kéo **TinClean** vào **Applications**. Chọn **Replace** nếu đã cài bản cũ.
-3. Mở TinClean từ **Applications**.
+1. Download [TinClean 1.4.2 (.dmg)](TinClean-1.4.2-Apple-Silicon.dmg?raw=true).
+2. Open the disk image and drag **TinClean** into **Applications**. Choose **Replace** if an older version is installed.
+3. Open TinClean from **Applications**.
 
-Bộ cài được ký ad hoc và chưa được Apple công chứng. macOS có thể hiện cảnh báo khi mở lần đầu.
+The app is ad hoc signed and has not been notarized by Apple. macOS may display a warning on first launch.
 
-## Sử dụng TinClean
+## Use TinClean
 
-| Mục | Cách dùng |
+| Feature | How to use it |
 | --- | --- |
-| **Cleanup** | Bấm **Scan** để xem cache và nhật ký của tài khoản hiện tại. Dòng **Scan Scope** cho biết phạm vi quét. |
-| **Uninstall Apps** | Chọn một ứng dụng để xem các tệp liên quan. **Scan Scope** hiển thị tên ứng dụng đang được quét. Kiểm tra tệp dữ liệu và tệp tùy chọn trước khi chọn. |
-| **Disk Browser** | Chọn vị trí trong **Locations**. Dùng **Browse** để mở thư mục trong TinClean hoặc **Finder** để xem vị trí trong Finder. Chọn một thư mục rồi bấm **Calculate Size** để tính dung lượng. |
-| **Dark Mode / Light Mode** | Bấm nút ở góc trên bên phải để đổi giao diện. TinClean ghi nhớ lựa chọn. |
+| **Cleanup** | Click **Scan** to find caches and logs for your macOS account. Check **Scan Scope** to see what TinClean will scan. |
+| **Uninstall Apps** | Choose an app to see its related files. **Scan Scope** displays the selected app's name. Review app data and preferences before selecting files. |
+| **Disk Browser** | Use **Locations** to choose a starting point. Click **Browse** to open a folder in TinClean or **Finder** to reveal an item in Finder. Select a folder and click **Calculate Size** to measure it. |
+| **Dark Mode / Light Mode** | Use the button in the upper-right corner to change the appearance. TinClean remembers your choice. |
 
-Tick các ô trong cột **Select**, bấm **Move to Trash**, rồi xác nhận. TinClean hiển thị kết quả sau khi xử lý. Bạn có thể khôi phục các mục từ Thùng rác trước khi dọn trống.
+Check the items you want to remove in the **Select** column, click **Move to Trash**, and confirm. TinClean shows the result. You can restore items from the Trash before emptying it.
 
-Khi ứng dụng cần quyền quản trị để gỡ, bấm **Show App in Finder** trong thông báo lỗi. Chuyển ứng dụng vào Thùng rác từ Finder và xác thực nếu macOS yêu cầu. Sau đó quay lại TinClean, bấm **Scan Again** để kiểm tra tệp còn lại.
+If TinClean reports a permissions error while removing an app, click **Show App in Finder**. Move the app to the Trash from Finder and authenticate if macOS prompts you. Return to TinClean and click **Scan Again** to review any remaining files.
 
-## Gỡ TinClean
+## Uninstall TinClean
 
-Mở **Uninstall Apps**, chọn **TinClean (this app)**, tick ứng dụng và bấm **Move to Trash**. Sau khi xem kết quả, chọn **Quit TinClean**.
+Open **Uninstall Apps**, choose **TinClean (this app)**, check the app, and click **Move to Trash**. Review the result, then click **Quit TinClean**.
 
-## Biên dịch từ mã nguồn
+## Build from source
 
-Cài Xcode Command Line Tools, rồi chạy từ thư mục repository:
+Install Xcode Command Line Tools and run the following command from the repository root:
 
 ```sh
 zsh build.sh
 ```
 
-Ứng dụng và bộ cài được tạo trong thư mục `build/`.
+The app bundle and disk image are written to `build/`.
