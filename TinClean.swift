@@ -10,10 +10,40 @@ struct Candidate: Identifiable, Sendable {
     var bytes: Int64?
     var isFolder = false
     var canBrowse = false
+    var needsMeasurement = false
     var id: URL { url }
 
     var sizeLabel: String {
-        bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "—"
+        bytes.map(formatSize) ?? "—"
+    }
+}
+
+private func formatSize(_ bytes: Int64) -> String {
+    bytes == 0 ? "0 bytes" : ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+}
+
+struct ItemSummary {
+    let count: Int
+    let bytes: Int64
+    let unknownCount: Int
+    let calculating: Bool
+
+    init(_ items: [Candidate]) {
+        count = items.count
+        bytes = items.reduce(0) { $0 + ($1.bytes ?? 0) }
+        unknownCount = items.filter { $0.bytes == nil }.count
+        calculating = items.contains { $0.needsMeasurement }
+    }
+
+    var sizeLabel: String {
+        if calculating { return "Calculating…" }
+        if unknownCount == 0 { return formatSize(bytes) }
+        if unknownCount == count { return "Size unavailable" }
+        return "\(formatSize(bytes)) + \(unknownCount) unknown"
+    }
+
+    var label: String {
+        "\(count) \(count == 1 ? "item" : "items") · \(sizeLabel)"
     }
 }
 
@@ -56,13 +86,21 @@ enum Scanner {
                                         errorHandler: { _, _ in incomplete = true; return true }) else { return nil }
         var bytes: Int64 = 0
         for case let file as URL in files {
+            if Task.isCancelled { return nil }
             guard let values = try? file.resourceValues(forKeys: keys) else {
                 incomplete = true
                 continue
             }
-            if values.isRegularFile == true { bytes += Int64(values.fileSize ?? 0) }
+            if values.isRegularFile == true {
+                guard let size = values.fileSize else { return nil }
+                bytes += Int64(size)
+            }
         }
         return incomplete ? nil : bytes
+    }
+
+    static func folderSize(_ url: URL) async -> Int64? {
+        size(url)
     }
 
     static func browse(_ folder: URL) throws -> [Candidate] {
@@ -77,7 +115,8 @@ enum Scanner {
                 url.pathExtension.isEmpty ? "File" : url.pathExtension.uppercased()
             let bytes = (isFolder || isLink) ? nil : info?.fileSize.map(Int64.init)
             return Candidate(url: url, category: type, bytes: bytes,
-                             isFolder: isFolder, canBrowse: canBrowse)
+                             isFolder: isFolder, canBrowse: canBrowse,
+                             needsMeasurement: isFolder && !isLink)
         }.sorted {
             if $0.canBrowse != $1.canBrowse { return $0.canBrowse }
             return $0.url.lastPathComponent.localizedStandardCompare($1.url.lastPathComponent)
@@ -207,8 +246,12 @@ final class CleanerModel: ObservableObject {
     @Published var completion: Completion?
 
     var chosen: [Candidate] { items.filter { selected.contains($0.id) } }
-    var browserItem: Candidate? { chosen.count == 1 ? chosen.first : nil }
-    var canTrash: Bool { !selected.isEmpty }
+    var selectionSummary: ItemSummary { ItemSummary(chosen) }
+    var browserItem: Candidate? { selected.count == 1 ? chosen.first : nil }
+    var nextFolderToMeasure: URL? {
+        items.first { $0.needsMeasurement && selected.contains($0.id) }?.url
+    }
+    var canTrash: Bool { !selected.isEmpty && nextFolderToMeasure == nil }
     var removingTinClean: Bool {
         mode == .uninstall && chosen.contains { $0.url.path == Scanner.currentAppURL.path }
     }
@@ -278,16 +321,28 @@ final class CleanerModel: ObservableObject {
         }
     }
 
-    func measureFolder(_ item: Candidate) {
-        busy = true
-        Task {
-            let bytes = await Task.detached { Scanner.size(item.url) }.value
-            if let index = items.firstIndex(where: { $0.id == item.id }) {
-                items[index].bytes = bytes
-            }
-            if bytes == nil { status = "Could not read the entire folder to calculate its size." }
-            busy = false
+    func measureNextFolder() async {
+        guard let url = nextFolderToMeasure else { return }
+        let bytes = await Scanner.folderSize(url)
+        guard !Task.isCancelled, let index = items.firstIndex(where: { $0.id == url }) else { return }
+        items[index].bytes = bytes
+        items[index].needsMeasurement = false
+    }
+
+    func recalculate(_ item: Candidate) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].needsMeasurement = true
+    }
+
+    var confirmationMessage: String {
+        let summary = selectionSummary.label
+        if removingTinClean {
+            return "\(summary)\n\nTinClean and any other checked items will move to the Trash. You can quit TinClean after reviewing the result."
         }
+        if mode == .browse, let item = browserItem {
+            return "\(summary)\n\n\(item.url.path)"
+        }
+        return "\(summary)\n\nYou can restore these items from the Trash."
     }
 
     func chooseFolder() {
@@ -338,9 +393,10 @@ final class CleanerModel: ObservableObject {
                 }
                 return (moved, failures, nil as URL?)
             }.value
+            let movedSummary = ItemSummary(pending.filter { moved.contains($0.id) })
             items.removeAll { moved.contains($0.id) }
             selected.subtract(moved)
-            status = "Moved to Trash: \(moved.count)."
+            status = "Moved to Trash: \(movedSummary.label)."
             if !failures.isEmpty { status += " Failed: \(failures.count)." }
             if appToReveal != nil && pending.count > 1 {
                 status += " Related items were left in place."
@@ -359,7 +415,9 @@ final class CleanerModel: ObservableObject {
             }
             busy = false
             completion = Completion(
-                title: title, message: status, failures: failures,
+                title: title,
+                message: moved.isEmpty ? status : status + "\n\nItems in the Trash still use disk space.",
+                failures: failures,
                 quitAfterUninstall: selfUninstall && moved.contains(Scanner.currentAppURL),
                 appToReveal: appToReveal
             )
@@ -391,19 +449,16 @@ struct CleanerView: View {
         }
         .padding(20)
         .frame(minWidth: 900, minHeight: 490)
+        .task(id: model.nextFolderToMeasure) {
+            await model.measureNextFolder()
+        }
         .preferredColorScheme(darkAppearance ? .dark : .light)
         .alert(model.removingTinClean ? "Uninstall TinClean?" : "Move the selected items to Trash?",
                isPresented: $model.confirm) {
             Button("Cancel", role: .cancel) {}
             Button("Move to Trash", role: .destructive, action: model.trash)
         } message: {
-            if model.removingTinClean {
-                Text("TinClean and any other checked items will move to the Trash. You can quit TinClean after reviewing the result.")
-            } else if let item = model.browserItem, model.mode == .browse {
-                Text(item.url.path)
-            } else {
-                Text("You can restore these items from the Trash.")
-            }
+            Text(model.confirmationMessage)
         }
         .sheet(item: $model.completion) { result in
             VStack(alignment: .leading, spacing: 14) {
@@ -587,8 +642,8 @@ struct CleanerView: View {
             }
             if model.mode == .browse, let item = model.browserItem {
                 if item.isFolder {
-                    Button("Calculate Size") { model.measureFolder(item) }
-                        .disabled(model.busy)
+                    Button("Calculate Size") { model.recalculate(item) }
+                        .disabled(model.busy || item.needsMeasurement)
                 }
                 Button("Copy Path") {
                     NSPasteboard.general.clearContents()
@@ -598,7 +653,11 @@ struct CleanerView: View {
             Button("Clear Selection") { model.selected = [] }
                 .disabled(model.selected.isEmpty || model.busy)
             Spacer()
-            Text("Selected: \(model.selected.count)").foregroundStyle(.secondary)
+            Text("Selected: \(model.selectionSummary.label)")
+                .fontWeight(.medium)
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.trailing, 6)
             Button("Move to Trash", role: .destructive) { model.confirm = true }
                 .disabled(!model.canTrash || model.busy)
                 .help(model.mode == .browse
@@ -643,6 +702,19 @@ struct CleanerApp {
         precondition(model.appURL == app.id)
         precondition(Set(cleanup.map { $0.url.lastPathComponent }) == Set([cache.lastPathComponent, unrelated.lastPathComponent]))
         precondition(cleanup.first?.bytes == 3)
+        model.items = cleanup
+        precondition(model.selectionSummary.label == "0 items · 0 bytes")
+        model.selected = Set(cleanup.map(\.id))
+        precondition(model.selectionSummary.count == 2 && model.selectionSummary.bytes == 3)
+        precondition(model.confirmationMessage.contains(model.selectionSummary.label))
+        model.items[1].bytes = 4_000_000_000
+        precondition(model.selectionSummary.bytes == 4_000_000_003)
+        model.items[1].bytes = nil
+        precondition(model.selectionSummary.unknownCount == 1 && model.selectionSummary.bytes == 3)
+        model.selected.remove(cleanup[0].id)
+        precondition(model.selectionSummary.sizeLabel == "Size unavailable")
+        model.reset()
+        precondition(model.selectionSummary.bytes == 0 && model.selectionSummary.count == 0)
         let rows = try Scanner.browse(caches)
         precondition(rows.count == 3)
         precondition(rows.first(where: { $0.url.lastPathComponent == cache.lastPathComponent })?.bytes == 3)

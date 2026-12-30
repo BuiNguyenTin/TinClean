@@ -1,12 +1,18 @@
 # TinClean
 
-TinClean is a macOS utility for clearing caches and logs, finding files related to apps you want to uninstall, and browsing files and folders.
+TinClean helps you review caches and logs, uninstall apps and their related files, and browse files and folders on your Mac.
+
+## What's new in 1.5.0
+
+The **Selected** total shows the number and combined size of checked items. It updates as you check or uncheck items, use **Select All**, or clear the selection. In **Disk Browser**, TinClean calculates folder sizes automatically when you check them.
+
+The confirmation dialog shows the same total. After cleanup, TinClean reports the size of the items it successfully moved to the Trash. For example, if you select 12 MB and a 2 MB file fails to move, the result shows 10 MB moved and leaves the failed file checked.
 
 ## Download and install
 
 Requires an Apple Silicon Mac (M1 or newer) running macOS 13 or later.
 
-1. Download [TinClean 1.4.2 (.dmg)](TinClean-1.4.2-Apple-Silicon.dmg?raw=true).
+1. Download [TinClean 1.5.0 for Apple Silicon (.dmg)](https://github.com/BuiNguyenTin/TinClean/releases/download/v1.5.0/TinClean-1.5.0-Apple-Silicon.dmg).
 2. Open the disk image and drag **TinClean** into **Applications**. Choose **Replace** if an older version is installed.
 3. Open TinClean from **Applications**.
 
@@ -18,10 +24,12 @@ The app is ad hoc signed and has not been notarized by Apple. macOS may display 
 | --- | --- |
 | **Cleanup** | Click **Scan** to find caches and logs for your macOS account. Check **Scan Scope** to see what TinClean will scan. |
 | **Uninstall Apps** | Choose an app to see its related files. **Scan Scope** displays the selected app's name. Review app data and preferences before selecting files. |
-| **Disk Browser** | Use **Locations** to choose a starting point. Click **Browse** to open a folder in TinClean or **Finder** to reveal an item in Finder. Select a folder and click **Calculate Size** to measure it. |
+| **Disk Browser** | Choose a starting point in **Locations**. Click **Browse** to open a folder in TinClean or **Finder** to reveal an item in Finder. To refresh a folder's size, select it on its own and click **Calculate Size**. |
 | **Dark Mode / Light Mode** | Use the button in the upper-right corner to change the appearance. TinClean remembers your choice. |
 
-Check the items you want to remove in the **Select** column, click **Move to Trash**, and confirm. TinClean shows the result. You can restore items from the Trash before emptying it.
+1. Check the items you want to remove in the **Select** column.
+2. Review the **Selected** total. If some sizes are unavailable, TinClean shows the known total and the number of unknown sizes. If all sizes are unavailable, it displays **Size unavailable**.
+3. Click **Move to Trash** and confirm. You can restore files from the Trash until you empty it. They still take up disk space while in the Trash.
 
 If TinClean reports a permissions error while removing an app, click **Show App in Finder**. Move the app to the Trash from Finder and authenticate if macOS prompts you. Return to TinClean and click **Scan Again** to review any remaining files.
 
@@ -31,7 +39,7 @@ Open **Uninstall Apps**, choose **TinClean (this app)**, check the app, and clic
 
 ## Build from source
 
-Install Xcode Command Line Tools and run the following command from the repository root:
+Install Xcode Command Line Tools, then run this command from the repository root.
 
 ```sh
 zsh build.sh
